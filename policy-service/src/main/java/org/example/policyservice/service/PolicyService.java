@@ -1,0 +1,41 @@
+package org.example.policyservice.service;
+
+import org.example.policyservice.adapter.FlightClient;
+import org.example.policyservice.model.PolicyStatus;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Service
+public class PolicyService {
+
+    private final FlightClient flightClient;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final String resultTopic;
+
+    public PolicyService(FlightClient flightClient,
+                         KafkaTemplate<String, Object> kafkaTemplate,
+                         @Value("${insurance.kafka.topic.policy-result}") String resultTopic) {
+        this.flightClient = flightClient;
+        this.kafkaTemplate = kafkaTemplate;
+        this.resultTopic = resultTopic;
+    }
+
+    public void processPolicyRequest(Long policyId, String flightNumber) {
+        System.out.println("Payment recieved. Checking flight: " + flightNumber);
+
+
+        boolean flightExists = flightClient.checkFlight(flightNumber);
+
+        PolicyStatus status = flightExists ? PolicyStatus.APPROVED : PolicyStatus.REJECTED;
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("policyId", policyId);
+        result.put("status", status);
+
+        kafkaTemplate.send(resultTopic, String.valueOf(policyId), result);
+    }
+}
